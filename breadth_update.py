@@ -285,7 +285,17 @@ def main():
     n50 = load_nifty50_members(session)
     print(f"Computing breadth on {len(bhav)} days, {len(n50)} Nifty 50 members...")
     result = compute(bhav, idx, n50)
-    (DATA / "metrics.json").write_text(json.dumps(result))
+    metrics_path = DATA / "metrics.json"
+    if metrics_path.exists() and OUTPUT.exists():
+        try:
+            prev = json.loads(metrics_path.read_text())
+            if (prev["summary"]["as_of"] == result["summary"]["as_of"]
+                    and prev["series"]["dates"] == result["series"]["dates"]):
+                print(f"No new trading day (still {prev['summary']['as_of']}); leaving files untouched.")
+                return
+        except (ValueError, KeyError):
+            pass                        # unreadable old file -> just regenerate
+    metrics_path.write_text(json.dumps(result))
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", json.dumps(result))
     OUTPUT.write_text(html, encoding="utf-8")
     s = result["summary"]
